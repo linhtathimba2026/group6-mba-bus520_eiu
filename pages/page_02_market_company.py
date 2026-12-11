@@ -202,12 +202,40 @@ def render_page() -> None:
         return
 
     periods: List[str] = list(ind_bundle.get("periods", INDUSTRY_REPORTING_PERIODS))
-    industries: List[str] = list(
-        ind_bundle.get("industries", list(INDUSTRY_COMPANIES.keys()))
-    )
     by_industry: Dict[str, pd.DataFrame] = ind_bundle["by_industry"]
     sheet_meta: Dict[str, Dict[str, str]] = ind_bundle.get("sheet_meta", {})
     source_file: str = ind_bundle.get("source_file", "Step 3.1 Main comparison.xlsx")
+
+    # Keep the workbook/configuration keys as internal identifiers. The shorter
+    # "Logistics & Port" wording is display-only and must not break dictionary lookups.
+    industry_aliases = {
+        "Logistics & Port": ("Logistics & Port", "Logistics & Port Operations"),
+        "Logistics & Port Operations": ("Logistics & Port Operations", "Logistics & Port"),
+    }
+
+    def _matching_key(mapping: Dict[str, Any], preferred: str) -> str | None:
+        candidates = industry_aliases.get(preferred, (preferred,))
+        return next((candidate for candidate in candidates if candidate in mapping), None)
+
+    raw_industries = list(
+        ind_bundle.get("industries", list(INDUSTRY_COMPANIES.keys()))
+    )
+    # Radio options must be valid keys in by_industry. Resolve old/new label aliases
+    # without changing the keys used by the data loader.
+    industries: List[str] = []
+    for raw_name in raw_industries:
+        data_key = _matching_key(by_industry, raw_name)
+        config_key = _matching_key(INDUSTRY_COMPANIES, raw_name)
+        if data_key is not None and config_key is not None and data_key not in industries:
+            industries.append(data_key)
+
+    # Fallback to the actual loaded/configured keys if the loader's industries
+    # list uses a display label that does not match its internal dictionary key.
+    if not industries:
+        industries = [
+            key for key in by_industry
+            if _matching_key(INDUSTRY_COMPANIES, key) is not None
+        ]
 
     # Header Banner
     st.markdown(
@@ -237,6 +265,11 @@ def render_page() -> None:
             options=industries,
             index=0,
             horizontal=True,
+            format_func=lambda key: (
+                "Logistics & Port"
+                if key in ("Logistics & Port", "Logistics & Port Operations")
+                else key
+            ),
             key="sec02_selected_industry",
         )
     with ctrl_col2:
@@ -260,12 +293,34 @@ def render_page() -> None:
             unsafe_allow_html=True,
         )
     else:
+        config_key = _matching_key(INDUSTRY_COMPANIES, selected_industry)
+        if config_key is None:
+            st.error(
+                f"Industry configuration not found for '{selected_industry}'. "
+                "Please check INDUSTRY_COMPANIES in data_loader.py."
+            )
+            return
         st.caption(
-            f"Displaying full-year {selected_period} data for {selected_industry} "
-            f"(Worksheet: {INDUSTRY_COMPANIES[selected_industry]['sheet']}). Missing figures display as N/A."
+            f"Displaying full-year {selected_period} data for "
+            f"{'Logistics & Port' if selected_industry in ('Logistics & Port', 'Logistics & Port Operations') else selected_industry} "
+            f"(Worksheet: {INDUSTRY_COMPANIES[config_key]['sheet']}). Missing figures display as N/A."
         )
 
-    cfg = INDUSTRY_COMPANIES[selected_industry]
+    config_key = _matching_key(INDUSTRY_COMPANIES, selected_industry)
+    if config_key is None:
+        st.error(
+            f"Industry configuration not found for '{selected_industry}'. "
+            "Please check INDUSTRY_COMPANIES in data_loader.py."
+        )
+        return
+    if selected_industry not in by_industry:
+        st.error(
+            f"Industry data not found for '{selected_industry}'. "
+            "Available data keys: " + ", ".join(by_industry.keys())
+        )
+        return
+
+    cfg = INDUSTRY_COMPANIES[config_key]
     tickers: List[str] = list(cfg["tickers"])
     company_names: Dict[str, str] = cfg["company_names"]
     colors: Dict[str, str] = cfg["colors"]
@@ -373,7 +428,7 @@ def render_page() -> None:
             hide_index=True,
         )
 
-    meta_info = sheet_meta.get(selected_industry, {})
+    meta_info = sheet_meta.get(selected_industry, sheet_meta.get(config_key, {}))
     if meta_info.get("note"):
         st.caption(f"Workbook note ({meta_info.get('sheet', '')}): {meta_info['note']}")
 
