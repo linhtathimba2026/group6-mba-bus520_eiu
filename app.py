@@ -239,7 +239,7 @@ def main() -> None:
     st.markdown(
         '<div class="global-assignment-header">'
         f'<div class="global-assignment-title">{OVERALL_ASSIGNMENT_TITLE}</div>'
-        '<span class="global-assignment-badge">Group 6 Advisory</span>'
+        '<span class="global-assignment-badge">Group 6 Dashboard</span>'
         '</div>',
         unsafe_allow_html=True,
     )
