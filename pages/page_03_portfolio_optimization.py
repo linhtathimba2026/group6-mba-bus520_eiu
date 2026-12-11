@@ -1435,6 +1435,90 @@ def _render_workbook_parameters_tab(mk_bundle: dict) -> None:
     )
     st.dataframe(cov_df, use_container_width=True)
 
+    # Correlation is derived from the same annualized covariance matrix:
+    # Corr(i,j) = Cov(i,j) / (Std(i) * Std(j)).
+    # This keeps the visual consistent with the Markowitz model inputs.
+    st.markdown("#### Stock Return Correlation Matrix")
+
+    variances = np.diag(cov_mat).astype(float)
+    if (
+        cov_mat.shape != (len(TICKERS), len(TICKERS))
+        or not np.isfinite(cov_mat).all()
+        or np.any(variances <= 0)
+    ):
+        st.warning(
+            "The correlation heatmap cannot be displayed because the covariance "
+            "matrix contains invalid values or non-positive variances."
+        )
+    else:
+        std_devs = np.sqrt(variances)
+        corr_mat = cov_mat / np.outer(std_devs, std_devs)
+        # Remove tiny floating-point drift and keep the theoretical range.
+        corr_mat = np.clip((corr_mat + corr_mat.T) / 2.0, -1.0, 1.0)
+        corr_df = pd.DataFrame(corr_mat, index=TICKERS, columns=TICKERS)
+
+        fig_corr = go.Figure(
+            data=go.Heatmap(
+                z=corr_df.values,
+                x=TICKERS,
+                y=TICKERS,
+                zmin=-1,
+                zmax=1,
+                zmid=0,
+                colorscale=[
+                    [0.0, "#B91C1C"],
+                    [0.5, "#F8FAFC"],
+                    [1.0, "#1D4ED8"],
+                ],
+                colorbar=dict(
+                    title=dict(text="Correlation"),
+                    tickvals=[-1, -0.5, 0, 0.5, 1],
+                ),
+                customdata=corr_df.values,
+                hovertemplate=(
+                    "<b>%{y} vs. %{x}</b><br>"
+                    "Correlation: %{z:.3f}<extra></extra>"
+                ),
+            )
+        )
+
+        # Add readable coefficient labels to every heatmap cell.
+        for row_idx, row_ticker in enumerate(TICKERS):
+            for col_idx, col_ticker in enumerate(TICKERS):
+                value = float(corr_mat[row_idx, col_idx])
+                label_color = "#FFFFFF" if abs(value) >= 0.55 else "#1E293B"
+                fig_corr.add_annotation(
+                    x=col_ticker,
+                    y=row_ticker,
+                    text=f"{value:.2f}",
+                    showarrow=False,
+                    font=dict(size=15, color=label_color, family="Arial"),
+                )
+
+        fig_corr.update_layout(
+            title=dict(
+                text="DHG, BMP & GMD – Return Correlation",
+                x=0,
+                xanchor="left",
+                font=dict(size=16, color="#0F172A"),
+            ),
+            template="plotly_white",
+            height=390,
+            margin=dict(l=55, r=35, t=65, b=45),
+            xaxis=dict(title="Stock", side="bottom", fixedrange=True),
+            yaxis=dict(title="Stock", autorange="reversed", fixedrange=True),
+        )
+        st.plotly_chart(
+            fig_corr,
+            use_container_width=True,
+            config={"displayModeBar": False, "responsive": True},
+        )
+        st.caption(
+            "Interpretation: +1 indicates perfectly positive co-movement, 0 indicates "
+            "no linear relationship, and -1 indicates perfectly negative co-movement. "
+            "The heatmap is calculated from the annualized covariance matrix above."
+        )
+
 
 # -----------------------------------------------------------------------------
 # Main Section 03 Entrypoint
