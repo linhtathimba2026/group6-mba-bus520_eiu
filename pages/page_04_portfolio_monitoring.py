@@ -466,7 +466,7 @@ def sanitize_dataframe_labels(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def render_section_header(title: str, caption: str) -> None:
+def render_section_header(title: str, caption: str = "") -> None:
     safe_title = html.escape(sanitize_ui_text(title, title))
     safe_caption = html.escape(sanitize_ui_text(caption, caption))
     st.markdown(
