@@ -1765,73 +1765,191 @@ def render_section_risk_adjusted_performance(context: dict[str, Any]) -> None:
 
 
 def render_section_scenario_analysis(context: dict[str, Any]) -> None:
-    """Render workbook-based 2026–2031 scenario projections (no separate historical section)."""
+    """Render workbook-based scenario projections for 2026–2030 only."""
     mon = context["mon"]
     cagr_map = mon.get("cagr_map", {})
     projections = mon.get("scenario_projections", {})
+
     if not cagr_map or not projections:
-        st.warning("Scenario projection data is unavailable in STEP 4 FINAL.xlsx.")
+        st.warning("Scenario projection data is unavailable in the approved workbook.")
         return
 
-    render_section_header("Scenario Analysis (2026–2031)")
-    st.caption("Forward-looking projections based on the CAGR assumptions in the approved workbook.")
+    render_section_header("Scenario Analysis (2026–2030)")
+    st.caption(
+        "Forward-looking projections for 2026–2030 based on the CAGR assumptions "
+        "in the approved workbook."
+    )
+
+    scenario_options = ["Worst Case", "Base Case", "Best Case"]
+    available_scenarios = [name for name in scenario_options if name in projections]
+    if not available_scenarios:
+        st.warning("No recognized scenario projection is available.")
+        return
+
     scenario = st.selectbox(
         "Select Scenario",
-        options=["Worst Case", "Base Case", "Best Case"],
-        index=1,
+        options=available_scenarios,
+        index=available_scenarios.index("Base Case") if "Base Case" in available_scenarios else 0,
         key="s04_scenario_selector",
     )
+
     selected = projections[scenario].copy()
+    if "YEAR" not in selected.columns:
+        st.error("Scenario projection data is missing the YEAR column. Please check data_loader.py.")
+        return
+
+    selected["YEAR"] = pd.to_numeric(selected["YEAR"], errors="coerce")
+    selected = selected.loc[
+        selected["YEAR"].between(2026, 2030, inclusive="both")
+    ].copy()
+    selected = selected.dropna(subset=["YEAR"]).sort_values("YEAR").reset_index(drop=True)
     selected["YEAR"] = selected["YEAR"].astype(int)
-    cagr = cagr_map["TOTAL PORTFOLIO"][scenario]
-    vn_cagr = cagr_map["VN-INDEX"][scenario]
+
+    required_value_cols = ["Portfolio (VND)", "VN-Index (VND)"]
+    missing_cols = [col for col in required_value_cols if col not in selected.columns]
+    if missing_cols:
+        st.error(
+            "Scenario projection data is missing required column(s): "
+            + ", ".join(missing_cols)
+            + ". Please verify the worksheet-to-dataframe mapping in data_loader.py."
+        )
+        return
+
+    if 2030 not in selected["YEAR"].values:
+        st.error(
+            "The 2030 projection row was not found in the loaded scenario data. "
+            "Please verify that data_loader.py reads the latest STEP 4 FINAL.xlsx workbook."
+        )
+        return
+
+    cagr = cagr_map.get("TOTAL PORTFOLIO", {}).get(scenario)
+    vn_cagr = cagr_map.get("VN-INDEX", {}).get(scenario)
+    if cagr is None or vn_cagr is None:
+        st.error("Portfolio or VN-Index CAGR assumption is missing for the selected scenario.")
+        return
+
+    final_row = selected.loc[selected["YEAR"] == 2030].iloc[-1]
+    final_portfolio_value = _to_float(final_row["Portfolio (VND)"])
+    final_benchmark_value = _to_float(final_row["VN-Index (VND)"])
+
+    if final_portfolio_value is None or final_benchmark_value is None:
+        st.error("The 2030 portfolio or VN-Index projection value is missing or invalid.")
+        return
+
     col1, col2, col3 = st.columns(3)
     with col1:
-        render_kpi_card("Portfolio CAGR", f"{cagr:.2%}", scenario)
+        render_kpi_card(
+            label="Portfolio CAGR",
+            value=cagr,
+            fmt="{:.2%}",
+            date_tag=scenario,
+            subtitle="Annualized portfolio growth assumption",
+            conditional=False,
+            accent_color=COLOR_NAVY,
+        )
     with col2:
-        render_kpi_card("VN-Index CAGR", f"{vn_cagr:.2%}", "Benchmark assumption")
+        render_kpi_card(
+            label="VN-Index CAGR",
+            value=vn_cagr,
+            fmt="{:.2%}",
+            date_tag=scenario,
+            subtitle="Annualized benchmark growth assumption",
+            conditional=False,
+            accent_color=COLOR_NAVY,
+        )
     with col3:
-        final_value = float(selected.loc[selected["YEAR"] == 2031, "Portfolio (VND)"].iloc[0])
-        render_kpi_card("Portfolio Value in 2031", f"VND {final_value/1e9:,.2f}B", "Projected value")
+        render_kpi_card(
+            label="Portfolio Value in 2030",
+            value=final_portfolio_value / 1e9,
+            fmt="VND {:,.2f}B",
+            date_tag="End of projection period",
+            subtitle=f"{scenario} scenario | VN-Index value in 2030: VND {final_benchmark_value / 1e9:,.2f}B",
+            tooltip=(
+                "Projected portfolio value at the end of 2030, read from the selected "
+                "scenario projection in the approved workbook."
+            ),
+            conditional=False,
+            accent_color=COLOR_NAVY,
+        )
 
     if HAS_PLOTLY:
         fig = go.Figure()
-        fig.add_trace(go.Scatter(
-            x=selected["YEAR"], y=selected["Portfolio (VND)"] / 1e9,
-            mode="lines+markers", name="Portfolio", line=dict(color=COLOR_TERRACOTTA, width=3),
-            hovertemplate="Year %{x}<br>Portfolio: VND %{y:,.2f}B<extra></extra>",
-        ))
-        fig.add_trace(go.Scatter(
-            x=selected["YEAR"], y=selected["VN-Index (VND)"] / 1e9,
-            mode="lines+markers", name="VN-Index", line=dict(color=COLOR_NAVY, width=2, dash="dash"),
-            hovertemplate="Year %{x}<br>VN-Index: VND %{y:,.2f}B<extra></extra>",
-        ))
+        fig.add_trace(
+            go.Scatter(
+                x=selected["YEAR"],
+                y=pd.to_numeric(selected["Portfolio (VND)"], errors="coerce") / 1e9,
+                mode="lines+markers",
+                name="Portfolio",
+                line=dict(color=COLOR_TERRACOTTA, width=3),
+                hovertemplate="Year %{x}<br>Portfolio: VND %{y:,.2f}B<extra></extra>",
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=selected["YEAR"],
+                y=pd.to_numeric(selected["VN-Index (VND)"], errors="coerce") / 1e9,
+                mode="lines+markers",
+                name="VN-Index",
+                line=dict(color=COLOR_NAVY, width=2, dash="dash"),
+                hovertemplate="Year %{x}<br>VN-Index: VND %{y:,.2f}B<extra></extra>",
+            )
+        )
         fig.update_layout(
-            title=f"{scenario}: Portfolio vs. VN-Index",
-            height=360, paper_bgcolor=COLOR_WHITE, plot_bgcolor=COLOR_WHITE,
-            yaxis_title="Projected Value (VND Billion)", xaxis_title="Year",
-            margin=dict(l=18, r=18, t=48, b=20), hovermode="x unified",
+            title=f"{scenario}: Portfolio vs. VN-Index (2026–2030)",
+            height=360,
+            paper_bgcolor=COLOR_WHITE,
+            plot_bgcolor=COLOR_WHITE,
+            yaxis_title="Projected Value (VND Billion)",
+            xaxis_title="Year",
+            margin=dict(l=18, r=18, t=48, b=20),
+            hovermode="x unified",
             legend=dict(orientation="h", y=1.12, x=1, xanchor="right"),
+        )
+        fig.update_xaxes(
+            tickmode="array",
+            tickvals=[2026, 2027, 2028, 2029, 2030],
+            ticktext=["2026", "2027", "2028", "2029", "2030"],
+            range=[2025.8, 2030.2],
         )
         fig.update_yaxes(gridcolor=BORDER_SUBTLE)
         st.plotly_chart(fig, use_container_width=True)
 
-    with st.expander("View Detailed Scenario Projection", expanded=False):
+    with st.expander("View Detailed Scenario Projection (2026–2030)", expanded=False):
         display = selected.copy()
         for col in display.columns:
             if col != "YEAR":
-                display[col] = display[col].map(lambda x: f"{float(x):,.0f}" if pd.notna(x) else "—")
+                display[col] = display[col].map(
+                    lambda x: f"{float(x):,.0f}" if pd.notna(_to_float(x)) else "—"
+                )
         st.dataframe(display, use_container_width=True, hide_index=True)
 
-    assumptions = pd.DataFrame([
-        {"Asset": asset, "Weight": mon["init_cap_map"].get(asset, 0) / mon["initial_capital_vnd"],
-         "Scenario CAGR": cagr_map[asset][scenario]}
-        for asset in [*APPROVED_STOCKS, "TOTAL PORTFOLIO", "VN-INDEX"]
-    ])
-    assumptions["Weight"] = assumptions["Weight"].map(lambda x: f"{x:.1%}")
-    assumptions["Scenario CAGR"] = assumptions["Scenario CAGR"].map(lambda x: f"{x:.2%}")
-    with st.expander("View Scenario CAGR Assumptions", expanded=False):
-        st.dataframe(assumptions, use_container_width=True, hide_index=True)
+    weight_map = mon.get("init_cap_map", {})
+    initial_capital = _to_float(mon.get("initial_capital_vnd")) or INITIAL_CAPITAL_VND
+    assumptions_rows = []
+    for asset in [*APPROVED_STOCKS, "TOTAL PORTFOLIO", "VN-INDEX"]:
+        asset_scenarios = cagr_map.get(asset, {})
+        asset_cagr = asset_scenarios.get(scenario) if isinstance(asset_scenarios, dict) else None
+        if asset_cagr is None:
+            continue
+        weight = (
+            _to_float(weight_map.get(asset)) / initial_capital
+            if asset in APPROVED_STOCKS and _to_float(weight_map.get(asset)) is not None
+            else (None if asset not in APPROVED_STOCKS else APPROVED_WEIGHTS.get(asset))
+        )
+        assumptions_rows.append(
+            {"Asset": asset, "Weight": weight, "Scenario CAGR": _to_float(asset_cagr)}
+        )
+
+    assumptions = pd.DataFrame(assumptions_rows)
+    if not assumptions.empty:
+        assumptions["Weight"] = assumptions["Weight"].map(
+            lambda x: f"{x:.1%}" if x is not None and pd.notna(x) else "—"
+        )
+        assumptions["Scenario CAGR"] = assumptions["Scenario CAGR"].map(
+            lambda x: f"{x:.2%}" if x is not None and pd.notna(x) else "—"
+        )
+        with st.expander("View Scenario CAGR Assumptions", expanded=False):
+            st.dataframe(assumptions, use_container_width=True, hide_index=True)
 
 
 # ==============================================================================
