@@ -36,7 +36,7 @@ OVERALL_ASSIGNMENT_TITLE = (
 )
 
 st.set_page_config(
-    page_title="Group 6 Portfolio Advisory",
+    page_title="Group 6 Portfolio Dashboard",
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="expanded",
