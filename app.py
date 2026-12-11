@@ -32,7 +32,7 @@ COLOR_SAGE_GREEN = "#81AFA0"  # Positive indicators & supporting accents
 COLOR_WHITE = "#FFFFFF"       # Main content background & KPI cards
 
 OVERALL_ASSIGNMENT_TITLE = (
-    "Portfolio Construction, Optimization & Performance Evaluation For An Individual Client"
+    "Portfolio Construction, Optimization & Performance Evaluation for Individual Investor"
 )
 
 st.set_page_config(
