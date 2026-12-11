@@ -41,7 +41,7 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
-
+st.caption("VERSION TEST: 12 DECEMBER 2026")
 
 def _inject_global_app_styles() -> None:
     """Configure sidebar, top title bar, and layout styling in the brand palette."""
