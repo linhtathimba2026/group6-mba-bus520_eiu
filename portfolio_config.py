@@ -10,8 +10,8 @@ from typing import Dict, List
 # APPLICATION METADATA
 # ==============================================================================
 PROJECT_NAME: str = "Group 6 - Investment Portfolio Dashboard"
-MAIN_HEADER: str = "Vietnam Equity Investment Portfolio Dashboard"
-SUBTITLE: str = "A Data-Driven Investment Strategy for a Moderate-Risk Investor"
+MAIN_HEADER: str = "Investment Portfolio Dashboard"
+SUBTITLE: str = "Portfolio Construction, Optimization & Performance Evaluation for Individual Investor"
 
 NAV_ITEMS: List[str] = [
     "01 – CLIENT PROFILE",
@@ -42,26 +42,26 @@ ASSET_COLORS: Dict[str, str] = {
 }
 
 # ==============================================================================
-# APPROVED PORTFOLIO MANDATE & ALLOCATION (STANDARDIZED ACROSS ALL PAGES)
+# APPROVED PORTFOLIO & ALLOCATION (STANDARDIZED ACROSS ALL PAGES)
 # ==============================================================================
 TICKERS: List[str] = ["DHG", "BMP", "GMD"]
 
 ASSET_METADATA: Dict[str, Dict[str, str]] = {
     "DHG": {
-        "name": "DHG Pharmaceutical JSC",
+        "name": "DHG Pharmaceutical",
         "sector": "Pharmaceuticals & Healthcare",
         "exchange": "HOSE",
         "role": "Core Defensive Anchor",
     },
     "BMP": {
-        "name": "Binh Minh Plastics JSC",
+        "name": "Binh Minh Plastics",
         "sector": "Building Materials & Industrial Plastics",
         "exchange": "HOSE",
         "role": "High-Margin Cash Compounder",
     },
     "GMD": {
         "name": "Gemadept Corporation",
-        "sector": "Port Operations & Logistics",
+        "sector": "Port & Logistics",
         "exchange": "HOSE",
         "role": "Cyclical Trade & Growth Satellite",
     },
@@ -82,7 +82,7 @@ APPROVED_ALLOCATION_VND: Dict[str, int] = {
     "GMD": 905_000_000,
 }
 
-# Mandate & Risk Parameters
+# Risk Parameters
 HORIZON_YEARS: int = 5
 TARGET_ANNUAL_RETURN: float = 0.11       # 11.0% required / target annualized return
 RISK_PROFILE: str = "Moderate"
