@@ -205,8 +205,8 @@ def main() -> None:
     with st.sidebar:
         st.markdown(
             '<div class="sidebar-brand">'
-            '<div class="sidebar-brand-title">Group 6 Portfolio Advisory</div>'
-            '<div class="sidebar-brand-sub">Individual Client Investment Report</div>'
+            '<div class="sidebar-brand-title">Group 6 Portfolio Dashboard</div>'
+            '<div class="sidebar-brand-sub">Individual Client Investment Portfolio</div>'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -224,7 +224,7 @@ def main() -> None:
 
         st.markdown(
             '<div class="sidebar-mandate-card">'
-            '<div class="sidebar-mandate-title">Client Mandate Summary</div>'
+            '<div class="sidebar-mandate-title">Client Portfolio Summary</div>'
             f'<div class="sidebar-mandate-total">VND {cap_bn:,.0f} Billion Capital</div>'
             '<div class="sidebar-alloc-row"><span>Risk Profile</span><strong>Moderate Risk</strong></div>'
             f'<div class="sidebar-alloc-row"><span>Horizon</span><strong>{horizon_yrs} Years</strong></div>'
