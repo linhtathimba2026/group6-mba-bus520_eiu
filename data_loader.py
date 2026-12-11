@@ -77,7 +77,7 @@ INDUSTRY_COMPANIES: Dict[str, Dict[str, Any]] = {
         },
         "portfolio_holding": "BMP",
     },
-    "Logistics & Port Operations": {
+    "Logistics & Port": {
         "sheet": "GMD-VSC-PDN",
         "tickers": ["GMD", "VSC", "PDN"],
         "company_names": {
